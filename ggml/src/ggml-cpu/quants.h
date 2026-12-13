@@ -48,6 +48,12 @@ void ggml_vec_dot_q2_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const voi
 #define GGML_Q2_0_PREP_BLOCK_SIZE 128
 void ggml_q2_0_prep_q8_0(int n, const void * GGML_RESTRICT vy, void * GGML_RESTRICT py);
 void ggml_vec_dot_q2_0_prep(int n, float * GGML_RESTRICT s, const void * GGML_RESTRICT vx, const void * GGML_RESTRICT py);
+
+void ggml_vec_dot_iq2_xxs_q8_K_2rows(int n, float * GGML_RESTRICT s, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, int prefetch_next);
+void ggml_vec_dot_iq2_xs_q8_K_2rows (int n, float * GGML_RESTRICT s, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, int prefetch_next);
+void ggml_vec_dot_iq2_s_q8_K_2rows  (int n, float * GGML_RESTRICT s, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, int prefetch_next);
+void ggml_vec_dot_iq3_xxs_q8_K_2rows(int n, float * GGML_RESTRICT s, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, int prefetch_next);
+void ggml_vec_dot_iq3_s_q8_K_2rows  (int n, float * GGML_RESTRICT s, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, int prefetch_next);
 #endif
 void ggml_vec_dot_f8_e4m3_f32(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);
 void ggml_vec_dot_q4_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc);

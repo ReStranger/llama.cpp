@@ -1631,6 +1631,49 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
         }
         return;
     }
+
+    if (vec_dot_type == GGML_TYPE_Q8_K && (
+            type == GGML_TYPE_IQ3_S   || type == GGML_TYPE_IQ2_S ||
+            type == GGML_TYPE_IQ3_XXS || type == GGML_TYPE_IQ2_XS ||
+            type == GGML_TYPE_IQ2_XXS)) {
+        typedef void (*vec_dot_2rows_t)(int, float * GGML_RESTRICT, const void * GGML_RESTRICT, size_t, const void * GGML_RESTRICT, int);
+        vec_dot_2rows_t vec_dot_2rows = NULL;
+        switch (type) {
+            case GGML_TYPE_IQ3_S:   vec_dot_2rows = ggml_vec_dot_iq3_s_q8_K_2rows;   break;
+            case GGML_TYPE_IQ2_S:   vec_dot_2rows = ggml_vec_dot_iq2_s_q8_K_2rows;   break;
+            case GGML_TYPE_IQ3_XXS: vec_dot_2rows = ggml_vec_dot_iq3_xxs_q8_K_2rows; break;
+            case GGML_TYPE_IQ2_XS:  vec_dot_2rows = ggml_vec_dot_iq2_xs_q8_K_2rows;  break;
+            case GGML_TYPE_IQ2_XXS: vec_dot_2rows = ggml_vec_dot_iq2_xxs_q8_K_2rows; break;
+            default: break;
+        }
+        for (int64_t iir1 = ir1_start; iir1 < ir1_end; iir1 += blck_1) {
+            for (int64_t iir0 = ir0_start; iir0 < ir0_end; iir0 += blck_0) {
+                const int64_t ir0_last = MIN(iir0 + blck_0, ir0_end);
+                for (int64_t ir1 = iir1; ir1 < iir1 + blck_1 && ir1 < ir1_end; ++ir1) {
+                    struct mmid_row_mapping row_mapping = MMID_MATRIX_ROW(cur_a, ir1);
+                    const int id       = row_mapping.i1;
+                    const int64_t  i11 = id % ne11;
+                    const int64_t  i12 = row_mapping.i2;
+                    const char * src1_col = (const char *) wdata +
+                        (src1_cont || src1->type != vec_dot_type
+                        ? (i11      + i12*ne11)*row_size
+                        : (i11*nb11 + i12*nb12));
+                    float * dst_col = (float *) ((char *) dst->data + (id*nb1 + i12*nb2));
+
+                    int64_t ir0 = iir0;
+                    for (; ir0 + 2 <= ir0_last; ir0 += 2) {
+                        const int prefetch_next = (ir1 == iir1) && (ir0 + 4 <= ir0_end);
+                        vec_dot_2rows(ne00, &tmp[ir0 - iir0], src0_cur + ir0*nb01, nb01, src1_col, prefetch_next);
+                    }
+                    for (; ir0 < ir0_last; ++ir0) {
+                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
+                    }
+                    memcpy(&dst_col[iir0], tmp, (ir0_last - iir0)*sizeof(float));
+                }
+            }
+        }
+        return;
+    }
 #endif
 
     for (int64_t iir1 = ir1_start; iir1 < ir1_end; iir1 += blck_1) {
