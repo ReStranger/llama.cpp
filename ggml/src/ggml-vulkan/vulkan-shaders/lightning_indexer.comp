@@ -64,11 +64,13 @@ layout(push_constant) uniform PushConstants {
 };
 
 // the row padding keeps the keys of consecutive invocations in distinct banks
+// 1D array: with k_tile[BK][K_STRIDE] the kernel is 2-3x slower on RADV
+#define K_STRIDE (HEAD_SIZE / 4 + 1)
 #ifdef FLOAT16
-shared f16vec4 k_tile[BK][HEAD_SIZE / 4 + 1];
+shared f16vec4 k_tile[BK * K_STRIDE];
 shared f16vec4 q_tile[BT][HEAD_SIZE / 4];
 #else
-shared uvec2 k_tile[BK][HEAD_SIZE / 4 + 1];
+shared uvec2 k_tile[BK * K_STRIDE];
 shared uvec2 q_tile[BT][HEAD_SIZE / 4];
 #endif
 shared float   w_tile[BT];
@@ -115,9 +117,9 @@ void main() {
         }
 
 #ifdef FLOAT16
-        k_tile[r][c4] = f16vec4(v);
+        k_tile[r * K_STRIDE + c4] = f16vec4(v);
 #else
-        k_tile[r][c4] = uvec2(packHalf2x16(v.xy), packHalf2x16(v.zw));
+        k_tile[r * K_STRIDE + c4] = uvec2(packHalf2x16(v.xy), packHalf2x16(v.zw));
 #endif
     }
 
@@ -164,13 +166,13 @@ void main() {
 
         [[unroll]] for (uint c4 = 0; c4 < HEAD_SIZE / 4; ++c4) {
 #ifdef FLOAT16
-            const f16vec4 kv = k_tile[kl][c4];
+            const f16vec4 kv = k_tile[kl * K_STRIDE + c4];
             [[unroll]] for (uint j = 0; j < TPI; ++j) {
-                const f16vec4 qv = q_tile[tl + j * TS][c4];
+                const FLOAT_TYPEV4 qv = q_tile[tl + j * TS][c4];
                 qk[j] += float(dot(kv, qv));
             }
 #else
-            const uvec2 kp = k_tile[kl][c4];
+            const uvec2 kp = k_tile[kl * K_STRIDE + c4];
             const vec4 kv = vec4(unpackHalf2x16(kp.x), unpackHalf2x16(kp.y));
             [[unroll]] for (uint j = 0; j < TPI; ++j) {
                 const uvec2 qp = q_tile[tl + j * TS][c4];
